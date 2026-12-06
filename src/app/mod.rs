@@ -72,6 +72,12 @@ enum AddEntryField {
     Value,
 }
 
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+enum EntryInsertPlacement {
+    After,
+    Before,
+}
+
 #[derive(Debug, Clone)]
 struct UndoSnapshot {
     json: Value,
@@ -558,17 +564,17 @@ impl App {
         self.status = "Editing key. Enter saves and keeps the JSON valid.".to_string();
     }
 
-    /// `o`: start inserting a new key/value entry near the current cursor.
+    /// Start inserting a new key/value entry near the current cursor.
     ///
-    /// Selecting an object appends inside that object. Selecting an object entry inserts
-    /// a sibling immediately after that entry. Arrays and scalar roots cannot accept keys.
-    fn begin_entry_add(&mut self) {
+    /// Selecting an object appends or prepends inside it. Selecting an object entry inserts
+    /// a sibling before or after that entry. Arrays and scalar roots cannot accept keys.
+    fn begin_entry_add(&mut self, placement: EntryInsertPlacement) {
         let Some(row) = self.selected_row() else {
             return;
         };
         let selected_path = row.path.clone();
 
-        let (parent_path, insert_index) = match self.entry_add_target(&selected_path) {
+        let (parent_path, insert_index) = match self.entry_add_target(&selected_path, placement) {
             Ok(target) => target,
             Err(message) => {
                 self.error = Some(message);
@@ -596,10 +602,11 @@ impl App {
         self.status = "Adding key/value. Type a key, Tab to value, Enter saves.".to_string();
     }
 
-    /// Resolve where `o` should insert a new entry.
+    /// Resolve where `o` or `O` should insert a new entry.
     fn entry_add_target(
         &self,
         selected_path: &[PathSegment],
+        placement: EntryInsertPlacement,
     ) -> Result<(Vec<PathSegment>, usize), String> {
         let Some(json) = &self.json else {
             return Err("No parsed JSON to edit.".to_string());
@@ -609,7 +616,11 @@ impl App {
         };
 
         if let Value::Object(map) = selected_value {
-            return Ok((selected_path.to_vec(), map.len()));
+            let index = match placement {
+                EntryInsertPlacement::After => map.len(),
+                EntryInsertPlacement::Before => 0,
+            };
+            return Ok((selected_path.to_vec(), index));
         }
 
         let Some((last_segment, parent_path)) = selected_path.split_last() else {
@@ -627,7 +638,11 @@ impl App {
             return Err("Selected key no longer exists.".to_string());
         };
 
-        Ok((parent_path.to_vec(), index + 1))
+        let index = match placement {
+            EntryInsertPlacement::After => index + 1,
+            EntryInsertPlacement::Before => index,
+        };
+        Ok((parent_path.to_vec(), index))
     }
 
     /// `Enter` in an edit popup. Dispatches to the value or key commit path.

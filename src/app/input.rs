@@ -2,7 +2,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::json::{cursor_for_line_col, next_char_boundary, pretty_json_lines, row_matches_query};
 
-use super::{AddEntryField, App, FormatMode, Mode, SourceEditMode};
+use super::{AddEntryField, App, EntryInsertPlacement, FormatMode, Mode, SourceEditMode};
 
 impl App {
     /// Entry point for every key event. Clears errors, handles global shortcuts
@@ -240,7 +240,8 @@ impl App {
             KeyCode::Char('y') => self.begin_yank(),
             KeyCode::Char('Y') => self.yank_selected_value(),
             KeyCode::Char('e') | KeyCode::Enter => self.begin_value_edit(),
-            KeyCode::Char('o') => self.begin_entry_add(),
+            KeyCode::Char('o') => self.begin_entry_add(EntryInsertPlacement::After),
+            KeyCode::Char('O') => self.begin_entry_add(EntryInsertPlacement::Before),
             KeyCode::Char('d') => self.begin_pair_delete(),
             KeyCode::Char('u') => self.undo_last_add_delete(),
             KeyCode::Char('K') => self.begin_key_edit(),
@@ -1236,6 +1237,56 @@ mod tests {
         assert_eq!(app.selected_row().unwrap().path_label(), "$.name");
         assert!(serde_json::from_str::<serde_json::Value>(&app.source).is_ok());
         assert_eq!(app.source, app.raw_source);
+    }
+
+    #[test]
+    fn capital_o_adds_key_value_before_selected_object_entry_and_undoes() {
+        let mut app = App::new();
+        app.set_json(json!({"a": 1, "b": 2}), None);
+        app.mode = Mode::Navigate;
+        select_path(&mut app, "$.b");
+
+        app.handle_key(KeyEvent::new(KeyCode::Char('O'), KeyModifiers::SHIFT));
+        type_text(&mut app, "name");
+        app.handle_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        type_text(&mut app, "Ada");
+        app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+
+        assert_eq!(
+            serde_json::to_string(app.json.as_ref().unwrap()).unwrap(),
+            r#"{"a":1,"name":"Ada","b":2}"#
+        );
+        assert_eq!(app.selected_row().unwrap().path_label(), "$.name");
+        assert!(serde_json::from_str::<serde_json::Value>(&app.source).is_ok());
+        assert_eq!(app.source, app.raw_source);
+
+        app.handle_key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::NONE));
+
+        assert_eq!(
+            serde_json::to_string(app.json.as_ref().unwrap()).unwrap(),
+            r#"{"a":1,"b":2}"#
+        );
+        assert_eq!(app.selected_row().unwrap().path_label(), "$.b");
+    }
+
+    #[test]
+    fn capital_o_prepends_key_value_inside_selected_object() {
+        let mut app = App::new();
+        app.set_json(json!({"obj": {"a": 1}}), None);
+        app.mode = Mode::Navigate;
+        select_path(&mut app, "$.obj");
+
+        app.handle_key(KeyEvent::new(KeyCode::Char('O'), KeyModifiers::SHIFT));
+        type_text(&mut app, "name");
+        app.handle_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        type_text(&mut app, "Ada");
+        app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+
+        assert_eq!(
+            serde_json::to_string(app.json.as_ref().unwrap()).unwrap(),
+            r#"{"obj":{"name":"Ada","a":1}}"#
+        );
+        assert_eq!(app.selected_row().unwrap().path_label(), "$.obj.name");
     }
 
     #[test]

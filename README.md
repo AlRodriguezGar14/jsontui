@@ -42,7 +42,10 @@ Navigate mode:
 - `Tab` / `Shift+Tab`: cycle views
 - `/`: search rows
 - `n` / `N`: next / previous search match
-- `o`: add a new object key/value under the cursor (`Tab` switches key/value)
+- `o`: add a key/value after the selected entry or append inside the selected object
+  (`Tab` switches key/value)
+- `O`: add a key/value before the selected entry or prepend inside the selected object
+  (`Tab` switches key/value)
 - `dd`: delete the selected object key/value pair (`Esc` cancels after the first `d`)
 - `u`: undo the last object key/value add or delete
 - `e` or `Enter`: edit the selected value as JSON

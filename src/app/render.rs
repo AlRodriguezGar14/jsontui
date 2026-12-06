@@ -487,7 +487,10 @@ impl App {
             row("b / m / r", "beautify / compact / raw view"),
             row("Tab / S-Tab", "cycle views"),
             row("i", "edit source text"),
-            row("o", "add key/value under cursor"),
+            row(
+                "o / O",
+                "add after / before key; append / prepend in object",
+            ),
             row("dd", "delete selected key/value pair"),
             row("u", "undo last add/delete"),
             row("e / Enter", "edit selected value as JSON"),
@@ -530,7 +533,7 @@ impl App {
                 )],
             },
             Mode::Navigate => vec![Span::raw(
-                "j/k nodes  h/l parent/child  o add pair  dd delete pair  u undo  / search  yy copy view  ? help",
+                "j/k nodes  h/l parent/child  o/O add after/before  dd delete  u undo  / search  yy copy  ? help",
             )],
             Mode::LineSelect => vec![Span::raw(
                 "VISUAL LINE  j/k extend  y copy lines  Esc cancel",
